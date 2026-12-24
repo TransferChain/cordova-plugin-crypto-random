@@ -1,21 +1,21 @@
-# TransferChain Random — geliştirici kılavuzu
+# TransferChain Random — developer guide
 
-**Sürüm:** 1.0.0. **Amaç:** istenen uzunlukta, işletim sisteminin kriptografik
-rastgelelik kaynağından byte üretmek. Parola, IV veya salt politikasını çağıran
-katman belirler; plugin yalnızca güvenli byte üretim primitive'idir.
+**Version:** 1.0.0. **Purpose:** generate the requested number of bytes from the
+operating system's cryptographic randomness source. The caller defines password,
+IV or salt policy; this plugin is only a secure byte-generation primitive.
 
-Kurulum ve kullanım: [README](README.md).
+Installation and usage: [README](README.md).
 
-## Kaynak haritası
+## Source map
 
-| Dosya                              | Sorumluluk                                   |
-| ---------------------------------- | -------------------------------------------- |
-| [plugin.xml](plugin.xml)           | Random service / CryptoKit.Random global     |
-| [www/Random.js](www/Random.js)     | Promise ve ArrayBuffer → Uint8Array dönüşümü |
-| [Android](src/android/Random.java) | length doğrulaması, SecureRandom, callback   |
-| [iOS](src/ios/Random.swift)        | length doğrulaması, SecRandomCopyBytes       |
+| File                               | Responsibility                                  |
+| ---------------------------------- | ----------------------------------------------- |
+| [plugin.xml](plugin.xml)           | Random service / CryptoKit.Random global        |
+| [www/Random.js](www/Random.js)     | Promise and ArrayBuffer → Uint8Array conversion |
+| [Android](src/android/Random.java) | length validation, SecureRandom, callback       |
+| [iOS](src/ios/Random.swift)        | length validation, SecRandomCopyBytes           |
 
-## API sözleşmesi
+## API contract
 
 ```js
 const bytes = await CryptoKit.Random.randomBytes(32)
@@ -26,56 +26,55 @@ try {
 }
 ```
 
-Örnek deviceready sonrasında çalışır. Girdi ve consumer fonksiyonları çağıran
-tarafından sağlanır; sahip olunan secret bufferlar işlem bitince temizlenir.
-Ayrıntılar: [API](docs/API.md).
+The example runs after deviceready. Inputs and consumer functions are supplied
+by the caller; owned secret buffers are cleared when the operation finishes.
+Details: [API](docs/API.md).
 
-Çağrı deviceready sonrasında yapılır. Doğrudan Cordova paketi tüketicisi için
-eşdeğer API window.CryptoKit.Random.randomBytes(length) şeklindedir.
+Call after deviceready. For direct consumers of the Cordova package, the
+equivalent API is window.CryptoKit.Random.randomBytes(length).
 
-| Alan                          | Sözleşme                                                |
-| ----------------------------- | ------------------------------------------------------- |
-| length                        | Zorunlu integer number; 1–1.048.576 byte                |
-| Sonuç                         | Promise<Uint8Array>; tam length uzunluğunda             |
-| Boş/negatif/kesirli/NaN değer | INVALID_ARGUMENT                                        |
-| Native kaynak hatası          | OPERATION_FAILED; kaynak yetersizliğinde RESOURCE_LIMIT |
+| Field                               | Contract                                                    |
+| ----------------------------------- | ----------------------------------------------------------- |
+| length                              | Required integer number; 1–1,048,576 bytes                  |
+| Result                              | Promise<Uint8Array>; exactly length bytes                   |
+| Empty/negative/fractional/NaN value | INVALID_ARGUMENT                                            |
+| Native source failure               | OPERATION_FAILED; RESOURCE_LIMIT for insufficient resources |
 
-length bit sayısı veya karakter sayısı değildir. 32 değeri 32 byte üretir.
-Başarılı sonuç Uint8Array olarak döner; string/Base64 sonucu üretilmez.
+length is neither a bit count nor a character count. A value of 32 produces 32
+bytes. Successful results are Uint8Array; no string/Base64 result is produced.
 
-## İşlem nasıl ilerler?
+## How the operation proceeds
 
-1. www/Random.js randomBytes action'ına [{ length }] gönderir.
-2. Android işi cordova.getThreadPool() üzerinde çalıştırır. iOS Cordova
-   background çalıştırma mekanizmasını kullanır.
-3. Native taraf integer ve sınır kontrolünden sonra çıktı buffer'ını oluşturur.
-4. Android unseeded SecureRandom, iOS SecRandomCopyBytes kullanır.
-5. Cordova binary callback'i tamamlar; JS Uint8Array döndürür.
+1. www/Random.js sends [{ length }] to the randomBytes action.
+2. Android runs the work on cordova.getThreadPool(). iOS uses Cordova's
+   background execution mechanism.
+3. Native code allocates the output buffer after integer and bounds checks.
+4. Android uses unseeded SecureRandom; iOS uses SecRandomCopyBytes.
+5. Cordova completes the binary callback; JS returns Uint8Array.
 
-Secure Storage referansındaki OS CSPRNG yaklaşımı korunur. Doğrudan /dev/urandom
-açan ek dosya katmanı, Math.random veya timestamp seed'i yoktur. OS kaynağı
-başarısızsa daha zayıf bir generator'a fallback yapılmaz.
+The OS CSPRNG approach in the Secure Storage reference is preserved. There is no
+additional file layer opening /dev/urandom directly, Math.random or timestamp
+seed. Failure of the OS source never falls back to a weaker generator.
 
-## Geliştirirken korunacak noktalar
+## Points to preserve during development
 
-Üst sınır WebView/native bellek tahsislerini sınırlar. Artırmadan önce aynı anda
-yapılan çok sayıda isteğin toplam bellek etkisini ölçün. Tek isteğin sınırlı
-olması global bellek kotası olduğu anlamına gelmez.
+The upper bound limits WebView/native allocations. Before increasing it, measure
+the total memory impact of many concurrent requests. A bounded individual
+request does not imply a global memory quota.
 
-JS katmanında ayrı Base64 dönüşümü eklemeyin. Cordova'nın dahili taşımasını
-uygulama API'sine sızdırmayın. Byte dizisini metin gibi işlemeyin; karakter
-encoder'ı rastgele byte taşıma yöntemi değildir.
+Do not add a separate Base64 conversion in JS. Do not expose Cordova's internal
+transport through the application API. Do not treat bytes as text; a character
+encoder is not a random-byte transport mechanism.
 
-Native iş background üzerinde yürütülür. Çağıran eşzamanlı istek sayısını ve
-toplam bellek bütçesini yönetir; plugin bir JS iş kuyruğu sunmaz.
+Native work runs in the background. The caller manages concurrent requests and
+the total memory budget; the plugin does not provide a JS work queue.
 
-## Test ve değişiklik örneği
+## Tests and change example
 
-Yeni bir uzunluk sınırı için [bridge](tests/js/bridge.test.js) ve
-[native testleri](tests/native/RandomTests.java) birlikte güncellenmelidir.
-Platform harness gereksinimleri: [TESTING](docs/TESTING.md).
+For a new length limit, update [bridge](tests/js/bridge.test.js) and
+[native tests](tests/native/RandomTests.java) together. Platform harness
+requirements: [TESTING](docs/TESTING.md).
 
-Doğrulanacak örnekler: 1 ve maksimum uzunluk, 0/negatif/kesirli değer, doğru
-Uint8Array uzunluğu, native scheduling hatası. İki çıktının farklı olması
-CSPRNG'nin güvenli olduğunu tek başına kanıtlamaz; üretici OS API'si
-korunmalıdır.
+Cases to verify: length 1 and the maximum, zero/negative/fractional values,
+correct Uint8Array length and native scheduling failure. Two different outputs
+alone do not prove CSPRNG security; preserve the generating OS API.

@@ -24,6 +24,9 @@ Rejecting a request does not supply a partial usable result.
 
 ## Errors and lifecycle
 
+randomBytes rejects with `INVALID_RESULT` when the native side answers with anything but
+the requested number of bytes. There is no partial or repaired result.
+
 Handle rejected promises or failure callbacks explicitly. Do not substitute
 plaintext, predictable keys or weaker algorithms after failure. Keep caller
 buffers valid until async work completes, and wipe only buffers you own.
