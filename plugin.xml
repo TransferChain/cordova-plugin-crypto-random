@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
-        id="cordova-plugin-crypto-random" version="1.0.0">
+        id="cordova-plugin-crypto-random" version="1.0.1">
     <name>Random</name>
     <description>Native Random operations for Android and iOS.</description>
     <license>MIT</license>

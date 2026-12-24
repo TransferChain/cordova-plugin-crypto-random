@@ -22,7 +22,22 @@ module.exports = {
       // requested size before allocation; success returns bytes through Cordova's
       // binary callback rather than application-managed Base64 conversion.
       exec(
-        (buffer) => resolve(new Uint8Array(buffer)),
+        // Anything but the requested number of bytes would become an empty or
+        // zero-filled array that looks like random data.
+        (data) => {
+          if (!(data instanceof ArrayBuffer) || data.byteLength !== length) {
+            if (data instanceof ArrayBuffer) new Uint8Array(data).fill(0)
+
+            reject({
+              name: 'OperationError',
+              code: 'INVALID_RESULT',
+              message: 'Invalid native Random output.'
+            })
+            return
+          }
+
+          resolve(new Uint8Array(data))
+        },
         reject,
         'Random',
         'randomBytes',
